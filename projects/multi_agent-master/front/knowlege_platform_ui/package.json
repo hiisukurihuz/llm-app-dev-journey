@@ -1,0 +1,25 @@
+{
+  "name": "its_knowlege_platform",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "predev": "node -e \"const f=require('fs'),p=require('path'),s=p.join('node_modules','@esbuild','win32-x64','esbuild.exe'),d=p.join(process.env.LOCALAPPDATA||require('os').tmpdir(),'esbuild','esbuild.exe');if(f.existsSync(s)){f.mkdirSync(p.dirname(d),{recursive:true});f.copyFileSync(s,d)}\"",
+    "dev": "set ESBUILD_BINARY_PATH=%LOCALAPPDATA%\\esbuild\\esbuild.exe&&vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.0",
+    "axios": "^1.6.0",
+    "element-plus": "^2.5.0",
+    "marked": "^17.0.1",
+    "vue": "^3.4.0",
+    "vue-router": "^4.2.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.0",
+    "sass": "^1.70.0",
+    "vite": "^5.0.0"
+  }
+}

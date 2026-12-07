@@ -1,0 +1,44 @@
+from pydantic_settings import BaseSettings
+import os
+
+
+class Settings(BaseSettings):
+    API_KEY: str = os.environ.get("API_KEY")
+    BASE_URL: str = os.environ.get("BASE_URL")
+    LLM_MODEL: str = os.environ.get("LLM_MODEL")
+    LLM_API_KEY: str = os.environ.get("LLM_API_KEY")
+    LLM_BASE_URL: str = os.environ.get("LLM_BASE_URL")
+    _current_dir = os.path.dirname(os.path.abspath(__file__))
+    # knowledge路径
+    _project_root = os.path.dirname(_current_dir)
+
+    VECTOR_STORE_PATH: str = os.path.join(_project_root, "chroma_kb")
+    # HuggingFace 配置
+    # HuggingFace 配置
+    HF_ENDPOINT: str = os.environ.get("HF_ENDPOINT", "https://huggingface.co")
+    HF_HUB_OFFLINE: str = "1"
+    # 文档存储目录(直接提供MD文件)
+    CRAWL_OUTPUT_DIR: str = os.path.join(_project_root, "data", "crawl")
+    MD_FOLDER_PATH: str = CRAWL_OUTPUT_DIR  # 默认从crawl目录读取
+    TMP_MD_FOLDER_PATH: str = os.path.join(_project_root, "data", "tmp")
+
+    # Text splitting configuration
+    CHUNK_SIZE: int = 3000
+    CHUNK_OVERLAP: int = 200
+
+    # Retrieval configuration
+    TOP_ROUGH: int = 50
+    TOP_FINAL: int = 5
+
+    class Config:
+        env_file = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
+        extra = "ignore"
+
+
+settings = Settings()
+# 把 HuggingFace 配置同步到 os.environ，让 huggingface_hub / sentence_transformers /
+# transformers 等第三方库（它们从 os.environ 读，不会读 pydantic 的 settings 对象）
+# 也能读到。使用 setdefault：若系统 shell 已显式设过，则不覆盖。
+
+os.environ.setdefault("HF_ENDPOINT", settings.HF_ENDPOINT)
+os.environ.setdefault("HF_HUB_OFFLINE", settings.HF_HUB_OFFLINE)
