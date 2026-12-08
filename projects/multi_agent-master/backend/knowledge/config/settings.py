@@ -42,3 +42,12 @@ settings = Settings()
 
 os.environ.setdefault("HF_ENDPOINT", settings.HF_ENDPOINT)
 os.environ.setdefault("HF_HUB_OFFLINE", settings.HF_HUB_OFFLINE)
+
+# Chroma 底层用 sqlite 落盘：目录不存在、路径被环境变量改成相对路径或带引号时，
+# 会直接抛 (code: 14) unable to open database file，且不告诉你实际用的是哪个路径。
+# 统一收敛成绝对路径并提前建目录，cli / api / retrieval 三个入口共用这一份。
+_vec_path = os.path.expanduser(settings.VECTOR_STORE_PATH.strip().strip('"').strip("'"))
+if not os.path.isabs(_vec_path):
+    _vec_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), _vec_path)
+settings.VECTOR_STORE_PATH = os.path.normpath(_vec_path)
+os.makedirs(settings.VECTOR_STORE_PATH, exist_ok=True)

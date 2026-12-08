@@ -1,6 +1,6 @@
 from typing import List
 from langchain_core.documents import  Document
-from knowledge.config.settings import settings
+from config.settings import settings
 from langchain_openai import ChatOpenAI
 
 

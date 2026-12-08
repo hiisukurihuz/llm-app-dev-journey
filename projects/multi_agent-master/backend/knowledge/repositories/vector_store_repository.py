@@ -3,10 +3,14 @@
 from langchain_huggingface import HuggingFaceEmbeddings  #使用HuggingFace嵌入模型
 from langchain_chroma import Chroma
 
-from knowledge.config.settings import settings
+from config.settings import settings
 import logging #日志模块
 from langchain_core.documents import Document
 from typing import List
+
+import threading
+_write_lock = threading.Lock()
+# add_documents 里包住写操作
 
 
 class VectorStoreRepository:
@@ -37,7 +41,9 @@ class VectorStoreRepository:
         documents_chunks_added=0 #当前添加的文档块数量
         try:
             for i in range(0,total_documents_chunks,batch_size):
-                batch = documents[i:batch_size] #获取当前批次文档块
+                batch = documents[i:i+batch_size] #获取当前批次文档块（原写法 documents[i:batch_size] 在 i=16 时得到空列表）
+                if not batch: #空批次不要传给 Chroma，否则会触发一次没有内容的写入
+                    break
                 logging.info(f"正在保存文档块列表到向量数据库，当前批次：{i // batch_size+1}，包含{len(batch)}个文档块")
                 for idx,doc in enumerate(batch):
                     if not isinstance(doc.page_content, str): #如果文档内容不是字符串
@@ -46,7 +52,8 @@ class VectorStoreRepository:
                     if not doc.page_content.strip(): #如果文档内容为空
                         logging.warning(f"文档块{idx}为空内容")
                         continue
-                self.vector_database.add_documents(batch)
+                with _write_lock:
+                    self.vector_database.add_documents(batch)
                 documents_chunks_added += len(batch)
                 logging.info(f"成功将文档块{documents_chunks_added} / {total_documents_chunks} 保存到向量数据库")
             return documents_chunks_added
@@ -63,9 +70,9 @@ class VectorStoreRepository:
         return self.vector_database.similarity_search_with_score(user_query,top_k)
 
     def embedding_query(self,query:str)->list[float]:
-        return self.embedding.embedding_query(query) #对单个字符串进行向量化处理，返回向量
+        return self.embedding.embed_query(query) #对单个字符串进行向量化处理，返回向量
 
     def embedding_documents(self,text:List[str])->list[list[float]]:
-        return self.embedding.embedding_documents(text) #对字符串列表进行向量化处理，返回向量列表
+        return self.embedding.embed_documents(text) #对字符串列表进行向量化处理，返回向量列表
 
 

@@ -1,24 +1,17 @@
 from setuptools import setup, find_packages
 
 setup(
-    name="knowledge",
+    name="its_app",
     version="0.1.0",
-    package_dir={"knowledge": "."},
-    packages=["knowledge"] + [f"knowledge.{pkg}" for pkg in find_packages()],
+    packages=find_packages(),
     install_requires=[
         "fastapi",
         "uvicorn",
-        "requests",
         "python-dotenv",
-        "langchain-core",
-        "langchain-community",
-        "langchain-openai",
-        "langchain-chroma",
+        "pydantic",
         "pydantic-settings",
-        "markdownify",
-        "scikit-learn",
-        "jieba",
-        "unstructured",
-        "markdown",
+        "openai",  # LangChain 可能用到
+        "pymysql",
+        "dbutils"
     ],
 )

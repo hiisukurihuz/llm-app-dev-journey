@@ -7,12 +7,13 @@ import logging
 from typing import Dict,Any
 from typing import List
 from langchain_core.documents import Document
-from knowledge.repositories.vector_store_repository import VectorStoreRepository
-from knowledge.services.ingestion.ingestion_processor import IngestionProcessor
-from knowledge.utils.markdown_utils import MarkdownUtils
-from knowledge.config.settings import settings
+from repositories.vector_store_repository import VectorStoreRepository
+from services.ingestion.ingestion_processor import IngestionProcessor
+from utils.markdown_utils import MarkdownUtils
+from config.settings import settings
 import jieba
 from sklearn.metrics.pairwise import cosine_similarity  #余弦相似度函数
+import re
 
 
 class RetrievalService:  #检索器
@@ -35,8 +36,20 @@ class RetrievalService:  #检索器
         """
         #第一路 向量相似度
         base_vector_candidates=self._search_based_vector(user_query)
+        #第二路 根据标题检索
+        based_title_candidates=self._search_base_title(user_query)
+        #合并两路检索结果
+            #为什么采用标题检索结果为主
+            #标题检索通过关键字匹配度更高，其次标题检索出来的文档元数据构建更完善，有精排分数等
+        #去重时会保留最先看到的标题检索结果
+        total_candidates=based_title_candidates + base_vector_candidates
+        # print("合并文档内容:",total_candidates)
+        #去重
+        unique_candidates=self._deduplicate(total_candidates)
+        #重排序 (统一评分  取top2返回)
+        top_documents=self._reranking(unique_candidates,user_query)
+        return top_documents
 
-        pass
 
     def _search_based_vector(self,user_question:str)->List[Document]:
         """
@@ -70,7 +83,7 @@ class RetrievalService:  #检索器
                     if len(content)<3000:
                         doc=Document(
                             page_content=content,
-                            medata={
+                            metadata={
                                 "path":fine_md['path'],
                                 "title":fine_md['title'],
                                 "roughing_score":float(fine_md.get('roughing_score',0)),
@@ -86,6 +99,7 @@ class RetrievalService:  #检索器
                 logging.error(f"打开文件失败：{e}")
                 return[]
         return candidates
+
 
     def rough_ranking(self,user_query:str,mds_metadata:List[Dict[str,Any]])->List[Dict[str,Any]]:
         """
@@ -163,10 +177,10 @@ class RetrievalService:  #检索器
         """
         处理精排选中的大文件  文件内容长度大于3000
         """
-        chunks=self.spliter.document_spliter(content)
+        chunks=self.spliter.document_spliter.split_text(content)
         title=fine_md_meta['title']
         #给每个chunk注入标题
-        injected_chunks=[f"文档来源：{title}\n{chunk}" for chunk in chunks]
+        injected_chunks=[f"文档来源:{title}\n{chunk}" for chunk in chunks]
         query_embeddings=self.chroma_vector.embedding_query(user_question) #用户问题向量
         chunk_embeddings=self.chroma_vector.embedding_documents(injected_chunks) #chunk向量
         chunk_similarity=cosine_similarity([query_embeddings],chunk_embeddings).flatten()
@@ -190,6 +204,87 @@ class RetrievalService:  #检索器
             )
             docs.append(doc)
         return docs
+
+
+    def _deduplicate(self,total_candidates:List[Document]) -> List[Document]:
+        """
+        对合并后的文档列表进行去重
+        去重策略：
+                清理标题后内容前100个字符进行去重 -> 通过前面的字符去重避免内存浪费
+
+        """
+        if not total_candidates:
+            return []
+        seen=set()  #用set进行去重
+        unique=[]   #去重后的列表
+
+        for doc in total_candidates:
+            #两层re.sub正则清理数据
+            clear_content = re.sub(r"\s+", " ", re.sub(r"^文档来源:[^#]*", "", doc.page_content)).strip()
+            key=(doc.metadata['title'],clear_content[:100])  #标题和内容前100个字符，两个维度组合精确处理去重
+            if key not in seen:
+                seen.add(key)
+                unique.append(doc)
+        # print("去重后：",unique)
+        return unique  #返回去重结果
+
+
+    def _reranking(self,unique_candidates:List[Document],user_question) -> List[Document]:
+        """
+        重排：对去重后的所有的文档进行统一评分，取top2
+        处理方法：
+            fine_score来源有两种
+            1.标题路径的文档可以直接使用，有精排分数   0.7
+            2.向量路径的文档 没有精排分数，需要补算   0.3
+        """
+        if not unique_candidates:
+            return []
+        #计算每个文档内容相似度
+        query_embeddings=self.chroma_vector.embedding_query(user_question)
+        contents=[doc.page_content for doc in unique_candidates]
+        content_embeddings=self.chroma_vector.embedding_documents(contents)
+        content_sim=cosine_similarity([query_embeddings],content_embeddings).flatten() #内容余弦相似度得分
+
+        #对每个后续文档计算最终分数
+        score_doc=[]
+        for i ,doc in enumerate(unique_candidates):
+            if "fine_score" in doc.metadata:  #有精排分数
+                fine_score=doc.metadata['fine_score']
+            else:
+                #处理方式与标题路径处理一致
+                #计算标题语义相似度
+                title=doc.metadata.get('title','')
+                title_emb=self.chroma_vector.embedding_documents([title])
+                title_sim=cosine_similarity([query_embeddings],title_emb).flatten()[0]
+                #计算标题关键字匹配
+                query_words=set(jieba.lcut(user_question))
+                title_words=set(jieba.lcut(title))
+                roughing=len(query_words&title_words)/len(query_words) if query_words else 0
+                #精排
+                fine_score=roughing*0.3 + float(title_sim)*0.7
+                doc.metadata['fine_score']=fine_score
+
+            final=fine_score*0.7+float(content_sim[i])*0.3  #最终得分规则与标题路径方式一致，精排0.7，内容余弦0.3
+            score_doc.append((doc,final))
+        sorted_docs=sorted(score_doc,key=lambda x:x[1],reverse=True)
+        return [doc for doc,_ in sorted_docs[:2]]
+
+
+
+if __name__=='__main__':
+    service=RetrievalService()
+    # query="开机没反应怎么办？"
+    # query ="电脑蓝屏"
+    query="联想手机K900常见问题？"
+    print(f"查询的问题：{query}")
+    result=service.retrieval(query)
+    for i ,doc in enumerate(result,1):
+        print('**'*20)
+        print(f"------TOP{i}-------")
+        print(f"文档标题:{doc.metadata['title']}")
+        print(f"精排分数:{doc.metadata['fine_score']}")
+        print(f"结果:{doc.page_content}")
+
 
 
 
