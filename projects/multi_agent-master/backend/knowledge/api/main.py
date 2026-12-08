@@ -13,9 +13,9 @@ def is_port_in_use(host: str, port: int) -> bool:
         s.settimeout(1)
         return s.connect_ex((host, port)) == 0
 
-# 关键：这段必须在 import routers 之前。
-# routers 模块顶层就有 ingestion_processor = IngestionProcessor()，一导入就会打开向量库；
-# Chroma 单机版同一个库只允许一个进程写，第二个实例哪怕只是「打开」也会把 compaction 搞坏。
+# [2026-12-08 修改] 这段注释以前写的是"必须在 import routers 之前，因为 routers 顶层就会打开向量库"。
+# 现在 routers.py 已改成惰性初始化（见那边的 2026-12-08 标记），import 不再有任何副作用；
+# 端口预检仍然有价值：同一台机器上起第二个服务时，两个进程会抢同一个 Chroma 库，直接把话说明白。
 if __name__ == "__main__" and is_port_in_use("127.0.0.1", PORT):
     print(f"[拒绝启动] 端口 {PORT} 已被占用：已有服务在跑，请勿重复启动。")
     print("          若要重启，先结束旧的 python 进程（任务管理器 / Stop-Process）。")

@@ -49,7 +49,19 @@ Copy-Item backend/knowledge/.env.example backend/knowledge/.env
 ## 已知限制
 
 - 主服务 `backend/app/api/main.py` 仍未提供；知识库入口未在本机端到端实测。
-- 知识库 `routers.py` 在导入时即创建 `IngestionProcessor` / `RetrievalService` / `QueryService`，会立即打开 Chroma 并加载本地 Embedding；启动依赖模型缓存，同一 Chroma 库不宜多进程同时启动。
 - 依赖多个外部付费 API 与本地 MySQL，clone 后不能直接运行。
 - `database_init_repair_shops.sql` 含 19 条示例网点数据（地址 / 电话 / 经理电话），会随仓库公开；如不希望公开，执行前先脱敏。
 - 目录名带 `-master` 是下载包原样保留，与 `projects/` 下编号占位项目不是一套命名；后续若单独拆仓库再统一。
+- 同一 Chroma 库仍不宜多进程同时写；目前靠 `main.py` 的端口预检拦住"起第二个服务"。
+
+## 已修复（2026-12-08）
+
+| 问题 | 原来的表现 | 修法 | 位置 |
+|---|---|---|---|
+| 上传失败时报错失真 | `finally` 里引用尚未赋值的 `temp_file_path`，抛 `UnboundLocalError`，把真实原因（磁盘满 / 目录不可写）盖掉 | 进入 `try` 前先 `temp_file_path = None` | `api/routers.py` |
+| import 即加载模型 | 模块顶层创建三个服务，`uvicorn --reload` 每次热重载都重新打开 Chroma，起第二个进程直接抢锁 | 改成 `_get_service()` 惰性单例（加锁 + 双重检查），首个请求才初始化 | `api/routers.py` |
+| 上传文件名未过滤 | 客户端传 `../../x.md` 可把文件写到临时目录之外 | `os.path.basename()` 只取文件名，空名返回 400 | `api/routers.py` |
+| 主动抛的 4xx 被吞成 500 | `except Exception` 把 `HTTPException(400)` 也包成 500 | 先 `except HTTPException: raise` 再兜底 500 | `api/routers.py` |
+| 同步调用阻塞事件循环 | 检索与调模型直接在 `async` 函数里跑，单次请求期间整个服务不响应 | 一并放进 `run_in_threadpool`（含首次加载模型） | `api/routers.py` |
+
+所有改动处在代码里用 `[2026-12-08 修改]` 注释标出，可直接对照。
