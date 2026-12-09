@@ -1,9 +1,13 @@
 # 对于向量数据库的操作封装
 
+# 注意：settings 必须在 langchain_huggingface 之前导入。
+# settings 会把 HF_HUB_OFFLINE 写入 os.environ，但 huggingface_hub 的常数只在首次导入时读取；
+# 顺序反过来会让离线开关失效，启动期真的去联网，并撞上 NO_PROXY 解析等网络层问题。
+from config.settings import settings
+
 from langchain_huggingface import HuggingFaceEmbeddings  #使用HuggingFace嵌入模型
 from langchain_chroma import Chroma
 
-from config.settings import settings
 import logging #日志模块
 from langchain_core.documents import Document
 from typing import List
@@ -18,7 +22,10 @@ class VectorStoreRepository:
     def __init__(self):
         self.embedding=HuggingFaceEmbeddings(
             model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", #轻量级句子模型
-            model_kwargs={'device': 'cpu'} #使用cpu
+            # local_files_only=True：只用本地缓存，不去联网校验/下载。
+            # 离线环境下 huggingface_hub 仍会先建一个 trust_env 的 httpx 客户端，
+            # NO_PROXY 写得不规范（如含 [::1]）会直接抛 InvalidURL 导致整个服务起不来。
+            model_kwargs={'device': 'cpu', 'local_files_only': True} #使用cpu
         ) #创建嵌入模型对象
 
         self.vector_database=Chroma(

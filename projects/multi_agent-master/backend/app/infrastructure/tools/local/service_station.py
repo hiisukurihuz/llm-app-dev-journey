@@ -5,7 +5,6 @@ import stun
 from pymysql.cursors import DictCursor
 from langchain_core.tools import Tool
 from infrastructure.logging.logger import logger
-from config.settings import settings
 
 
 # ==================== MCP 工具导入 ====================

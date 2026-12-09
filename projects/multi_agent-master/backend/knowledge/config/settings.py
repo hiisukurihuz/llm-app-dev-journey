@@ -36,6 +36,22 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+# httpx 解析 NO_PROXY 时会把带方括号的 IPv6（如 [::1]）拼成非法 URLPattern "all://*[::1]"，
+# 任何 httpx 客户端在构造阶段就抛 InvalidURL: Invalid port: ':1]'，报错完全看不出和代理有关。
+# 启动时剔除方括号写法，保留 ::1 这种裸 IPv6 即可。
+os.environ.setdefault("NO_PROXY", os.environ.get("no_proxy", ""))
+_no_proxy_raw = os.environ.get("NO_PROXY", "")
+if _no_proxy_raw:
+    _no_proxy_items = [item.strip() for item in _no_proxy_raw.split(",") if item.strip()]
+    _no_proxy_cleaned = [
+        item for item in _no_proxy_items
+        if not (item.startswith("[") and item.endswith("]"))
+    ]
+    if len(_no_proxy_cleaned) != len(_no_proxy_items):
+        os.environ["NO_PROXY"] = ",".join(_no_proxy_cleaned)
+        os.environ.pop("no_proxy", None)  # 大小写两份会互相覆盖，统一用大写
+
 # 把 HuggingFace 配置同步到 os.environ，让 huggingface_hub / sentence_transformers /
 # transformers 等第三方库（它们从 os.environ 读，不会读 pydantic 的 settings 对象）
 # 也能读到。使用 setdefault：若系统 shell 已显式设过，则不覆盖。
