@@ -31,7 +31,7 @@ async def resolve_user_location_from_text_async(user_input: str) -> str:
     智能解析用户当前位置（起点），使用 MCP 工具。
     
     Args:
-        user_input (str): 用户提到的**明确地名**。⚠️重要：如果用户只说了"附近"、"这里"等相对方位词，请**留空**此参数（传空字符串）。
+        user_input (str): 用户提到的**明确地名**。⚠重要：如果用户只说了"附近"、"这里"等相对方位词，请**留空**此参数（传空字符串）。
     
     Returns:
         str: JSON 字符串，包含解析后的坐标信息
