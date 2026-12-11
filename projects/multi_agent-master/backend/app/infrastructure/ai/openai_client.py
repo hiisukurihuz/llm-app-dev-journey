@@ -18,7 +18,8 @@ main_llm = ChatOpenAI(
     api_key=DEEPSEEK_API_KEY,
     base_url=DEEPSEEK_BASE_URL or "https://api.deepseek.com/v1",
     temperature=0.7,
-    max_tokens=2000
+    max_tokens=2000,
+    stream_usage=True  #新增用量回传:流式响应里返回usage, on_chat_model_end内才有usage_metadata(内含token消耗信息)
 )
 
 # 子模型 - 阿里云百炼

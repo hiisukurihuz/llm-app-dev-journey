@@ -90,6 +90,11 @@ async def stream_orchestrator_execution(agent, user_input) -> AsyncGenerator[dic
         tool_call_count = 0  # 工具调用次数计数器
         final_answer = ""    # [FIX-3] 主路径：终态唯一答案，覆盖式赋值
         answer_chunks = []   # [FIX-3] 降级为兜底：仅当 on_chain_end 结构不符时才用，避免答案变空
+
+        # ===== 新增：本轮 token 用量累计（含子 agent 冒泡上来的调用）=====
+        usage_total = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+        llm_calls = 0
+
         async for event in events_stream:  # 逐个处理事件流中的事件
             event_type = event.get("event", "")  # 获取事件类型
 
@@ -118,6 +123,34 @@ async def stream_orchestrator_execution(agent, user_input) -> AsyncGenerator[dic
                 content = chunk.content if hasattr(chunk, "content") else str(chunk)
                 if content:
                     answer_chunks.append(content)  # 将回答片段收集到列表中
+
+
+            # ===== 新增：每次 LLM 调用结束，累加 usage 并立刻下发 =====
+            elif event_type == "on_chat_model_end":
+                message = event.get("data", {}).get("output")
+                usage = getattr(message, "usage_metadata", None)
+
+                # 兜底：非流式调用时用量在 response_metadata.token_usage 里
+                if not usage:
+                    token_usage = (getattr(message, "response_metadata", None) or {}).get("token_usage") or {}
+                    if token_usage:
+                        usage = {
+                            "input_tokens": token_usage.get("prompt_tokens", 0),
+                            "output_tokens": token_usage.get("completion_tokens", 0),
+                            "total_tokens": token_usage.get("total_tokens", 0),
+                        }
+
+                if usage:
+                    llm_calls += 1
+                    usage_total["input_tokens"] += usage.get("input_tokens", 0)
+                    usage_total["output_tokens"] += usage.get("output_tokens", 0)
+                    usage_total["total_tokens"] += usage.get("total_tokens", 0)
+                    yield {
+                        "kind": "USAGE",
+                        "text": "",                      # 保持事件结构一致
+                        "usage": {**usage_total, "llm_calls": llm_calls},
+                    }
+
 
             # ===== [FIX-3] 主路径：只认 on_chain_end 的终态输出，覆盖式赋值而非累加 =====
             elif event_type == "on_chain_end":

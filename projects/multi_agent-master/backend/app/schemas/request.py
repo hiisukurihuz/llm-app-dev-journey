@@ -16,7 +16,7 @@ class ChatMessageRequest(BaseModel):
     """
     query: str           # 用户输入的查询文本
     context: UserContext # 用户上下文信息
-    flag: bool = True    # 预留标志位（当前默认为 True）
+    flag: bool = True    # 预留标志位（当前默认为 True） -> 修改：用于判断走缓存，还是直接调用模型服务
 
 
 class UserSessionsRequest(BaseModel):

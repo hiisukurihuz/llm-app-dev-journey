@@ -161,6 +161,10 @@
           <div class="result-container" :class="{ 'processing': isProcessing }">
             <!-- 顶部区域，包含用户信息 -->
             <div class="top-user-section">
+              <!-- [token统计] 本轮token用量角标，思考阶段即可实时看到累计值 -->
+              <div v-if="turnUsage" class="turn-usage-badge">
+                本轮：{{ turnUsage.total_tokens }} tokens（输入 {{ turnUsage.input_tokens }} / 输出 {{ turnUsage.output_tokens }}）
+              </div>
               <!-- 用户信息和操作按钮 - 放在流程框上方 -->
               <div class="user-avatar-container" ref="avatarContainerRef">
                 <!-- 头像，点击时切换用户信息显示状态 -->
@@ -216,6 +220,16 @@
                  <!-- 消息内容 -->
                  <div class="message-content" v-show="msg.type !== 'THINKING' || !msg.collapsed">
                    <div class="markdown-body" v-html="renderMarkdown(msg.content)"></div>
+                 </div>
+
+                 <!-- [token统计] 每轮问答的token消耗；缓存命中轮显示专属文案 -->
+                 <div v-if="msg.type === 'assistant' && msg.usage" class="message-usage">
+                   <span class="usage-total" v-if="msg.usage.cached">⚡ 缓存命中 · 0 tokens</span>
+                   <template v-else>
+                     <span class="usage-total">⚡ {{ msg.usage.total_tokens }} tokens</span>
+                     <span class="usage-detail">输入 {{ msg.usage.input_tokens }} · 输出 {{ msg.usage.output_tokens }}</span>
+                     <span class="usage-detail" v-if="msg.usage.llm_calls">· {{ msg.usage.llm_calls }} 次模型调用</span>
+                   </template>
                  </div>
               </div>
             </div>
@@ -332,6 +346,7 @@ export default {
     const answerText = ref(''); // Deprecated, kept for safety
     const processContent = ref(null);
     const isProcessing = ref(false); // 标记是否正在处理请求
+    const turnUsage = ref(null); // 本轮问答token用量 {input_tokens, output_tokens, total_tokens, llm_calls}
     let reader = null; // 保存读取器引用，用于取消请求
     
     // 当前选中的导航项
@@ -531,7 +546,8 @@ export default {
           } else {
             chatMessages.value.push({
               type: type, // 'user', 'assistant', 'THINKING'
-              content: msg.content
+              content: msg.content,
+              usage: msg.usage || null // [token统计] 旧数据没有该字段则为null，模板里做空值保护
             });
           }
           lastType = type;
@@ -603,6 +619,7 @@ export default {
         // 清空中间流程消息，但保留最终结果框中的历史会话内容
         // 注意：请求结束后会保留处理过程中的最后一条消息
         processMessages.value = [];
+        turnUsage.value = null; // 新一轮问答重新计数token用量
         
         // 将会话显示逻辑与历史会话保持一致：添加用户消息
         chatMessages.value.push({
@@ -758,7 +775,15 @@ export default {
 
                 // 3. 处理结束信号 (如果内容是 FinishMessageBody)
                 if (parsedData.status === 'FINISHED' || parsedData.content.contentType === 'sagegpt/finish') {
-                   // 可以在这里处理结束逻辑，目前前端主要靠流结束自动处理
+                   // [token统计] 用后端最终汇总值覆盖，并回填到最后一条回答上
+                   if (parsedData.usage) {
+                     turnUsage.value = parsedData.usage;
+                     const last = chatMessages.value[chatMessages.value.length - 1];
+                     if (last && last.type === 'assistant') {
+                       last.usage = parsedData.usage;
+                       chatMessages.value = [...chatMessages.value];
+                     }
+                   }
                    return;
                 }
               }
@@ -769,6 +794,20 @@ export default {
               else if (parsedData.type && parsedData.content) {
                 kind = parsedData.type;
                 text = parsedData.content;
+              }
+
+              // -----------------------------------------------------------
+              // [token统计] USAGE事件：实时更新本轮token用量
+              // 注意：USAGE事件的text为空串，必须在 `if (kind && text)` 之前处理
+              // -----------------------------------------------------------
+              if (kind === 'USAGE') {
+                turnUsage.value = parsedData.content.usage || null;
+                const last = chatMessages.value[chatMessages.value.length - 1];
+                if (last && last.type === 'assistant') {
+                  last.usage = turnUsage.value;
+                  chatMessages.value = [...chatMessages.value];
+                }
+                return;
               }
 
               // -----------------------------------------------------------
@@ -851,7 +890,8 @@ export default {
       if (lastMsg && lastMsg.type === 'assistant') {
         lastMsg.content += text;
       } else {
-        chatMessages.value.push({ type: 'assistant', content: text });
+        // [token统计] 新建回答消息时带上当前token用量快照
+        chatMessages.value.push({ type: 'assistant', content: text, usage: turnUsage.value });
       }
       chatMessages.value = [...chatMessages.value]; // Trigger reactivity
       
@@ -999,6 +1039,7 @@ export default {
       userInput,
       chatMessages,
       processMessages,
+      turnUsage,
       answerText,
       processContent,
       isProcessing,
@@ -1056,6 +1097,33 @@ export default {
 
 .thinking-icon.collapsed {
   transform: rotate(-90deg);
+}
+
+/* [token统计] 每轮问答的token消耗脚注 */
+.message-usage {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--tech-text-secondary, #8a8f98);
+  opacity: 0.85;
+}
+
+.message-usage .usage-total {
+  font-weight: 600;
+  color: var(--tech-amber, #f59e0b);
+}
+
+/* [token统计] 顶部实时用量角标（top-user-section 已是 flex + flex-end，角标排在头像左侧） */
+.turn-usage-badge {
+  margin-right: 10px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.1);
+  color: #f59e0b;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .app-container {

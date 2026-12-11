@@ -54,6 +54,60 @@ class MutilAgentService:
             yield f"data: {json.dumps(thinking_start, ensure_ascii=False)} \n\n"  #发送思考信号给前端
             await asyncio.sleep(0.2)
 
+
+            #新增缓存检查分支，命中直接走完SSE流程并return，不用大模型
+            #2.5 重复/相似问题检查 —— 命中则跳过大模型直接服用历史答案
+            cached_hit=None
+            if request_context.flag:
+                from app.services.qa_cache_service import find_cached_answer
+                cached_hit=find_cached_answer(user_id,user_query) #创建检查问题函数实例
+
+            if cached_hit:
+                #提示命中信息，顺带展示上次消耗多少tokens
+                hit_text=f"⚡ 检测到重复/相似问题(相似度{cached_hit['similarity']:.0%}),直接复用历史答案,本次不调用大模型\n"
+                if cached_hit.get("usage"):
+                    hit_text += f"(上次该回答消耗 {cached_hit['usage'].get('total_tokens', 0)} tokens)\n"
+                hit_msg={
+                    "status":"STREAMING",
+                    "content":{"kind":"THINKING","text":hit_text}
+                }
+                yield f"data: {json.dumps(hit_msg, ensure_ascii=False)} \n\n"
+                await asyncio.sleep(0.3)
+
+                #缓存答案按打字机节奏分块下发
+                cached_answer=cached_hit["answer"]
+                for i in range(0,len(cached_answer),50):
+                    chunk_data={
+                        "status": "STREAMING",
+                        "content": {"kind": "ANSWER", "text": cached_answer[i:i + 50]}
+                    }
+                    yield f"data: {json.dumps(chunk_data, ensure_ascii=False)} \n\n"
+                    await asyncio.sleep(0.02)
+
+                # FINISHED 包带 cached 标记，usage 全 0 表示本轮 0 消耗
+                finish_data = {
+                    "status": "FINISHED",
+                    "content": {"kind": "ANSWER", "text": ""},
+                    "usage": {"input_tokens": 0, "output_tokens": 0,
+                              "total_tokens": 0, "llm_calls": 0, "cached": True}
+                }      
+                yield f"data: {json.dumps(finish_data, ensure_ascii=False)} \n\n"
+                logger.info(f"[Agent_Service]缓存命中,跳过大模型")        
+
+                # 缓存命中轮也持久化，保证会话历史完整（usage 仅标记 cached）
+                try:
+                    timestamp = datetime.now().isoformat()
+                    session_service.save_session_memory(user_id, session_id,
+                        {"role": "user", "content": user_query, "timestamp": timestamp})
+                    session_service.save_session_memory(user_id, session_id,
+                        {"role": "assistant", "content": cached_answer, "timestamp": timestamp,
+                         "usage": {"cached": True}})
+                except Exception as e:
+                    logger.error(f"[Agent_Service]缓存命中轮持久化失败:{str(e)}")
+                return  # ===== 直接结束，不走下面的正常流程 =====
+
+
+
             #3.创建并驱动协调智能体进行流式推理过程
             agent=await create_orchestrator_agent()
 
@@ -70,7 +124,7 @@ class MutilAgentService:
 
             #5.流式执行协调智能体 给前端产出内容
             answer="" #存储最终回复内容
-
+            usage_summary=None  #新增用户token用量统计
             #stream_orchestrator_execution函数内部会产生事件流
             #THINKING：调度智能体启动
             #THINKING：调用工具
@@ -85,6 +139,8 @@ class MutilAgentService:
                 yield f"data: {json.dumps(sse_data, ensure_ascii=False)} \n\n"
                 if event.get("kind")=="ANSWER":  #若事件为ANSWER
                     answer+=event.get("text","")  #将ANSWER内容累加到最终回复内容中
+                elif event.get("kind")=="USAGE":  #若事件为USAGE
+                    usage_summary=event.get("usage",{})  #将USAGE内容赋值给usage_summary
 
             #6.发送结束信号给前端
             finish_data={
@@ -92,6 +148,12 @@ class MutilAgentService:
                 "content":{
                     "kind":"ANSWER",
                     "text":""  #结束信号无需额外文本
+                },
+                "usage":usage_summary or {
+                    "input_tokens":0,
+                    "output_tokens":0,
+                    "total_tokens":0,
+                    "llm_calls":0
                 }
             }
             yield f"data: {json.dumps(finish_data, ensure_ascii=False)} \n\n"
@@ -112,7 +174,8 @@ class MutilAgentService:
                 assistant_message={
                     "role": "assistant",
                     "content": answer,
-                    "timestamp": timestamp
+                    "timestamp": timestamp,
+                    "usage":usage_summary  #新增持久化存储token用量统计
                 }
                 session_service.save_session_memory(user_id,session_id, assistant_message)
                 logger.debug(f"[Agent_Service]AI回复消息信息保存成功:{user_id}的{session_id}会话")
