@@ -429,7 +429,13 @@ export default {
     };
 
     // 获取历史会话数据
-    const fetchUserSessions = async () => {
+    // ===== [FIX-2] 修复「回复显示两次」：刷新会话列表 与 自动选中会话 解耦 =====
+    // 原因：selectSession() 会先清空 chatMessages、再从 session.memory 重建；流结束时若自动
+    //       选中最新会话（首次发消息、selectedSessionId 为空时必发生），流式答案打完后会被
+    //       整段重放一遍，看起来就是「回复显示了两次」。
+    // 取舍：登录/挂载时仍走默认自动选中（需要重建历史）；流结束的刷新传 false，只标记选中、
+    //       不重建聊天区，既保住会话连续性，又不丢界面上刚打完的流式内容。
+    const fetchUserSessions = async (autoSelect = true) => {
       if (!currentUser.value) return;
       
       isLoadingSessions.value = true;
@@ -449,8 +455,14 @@ export default {
         if (data.success && data.sessions) {
           sessions.value = data.sessions;
           // 默认选择最新的会话
+          // [FIX-2] 默认 true：正常重建历史；流结束刷新传 false：只记录后端返回的真实
+          //         session_id，不清空 chatMessages 重建，避免答案被整段重放一遍
           if (data.sessions.length > 0 && !selectedSessionId.value) {
-            selectSession(data.sessions[0].session_id);
+            if (autoSelect) {
+              selectSession(data.sessions[0].session_id);
+            } else {
+              selectedSessionId.value = data.sessions[0].session_id;
+            }
           }
         }
       } catch (error) {
@@ -559,6 +571,12 @@ export default {
         if (event) {
           event.preventDefault();
         }
+        // ===== [FIX-1] 修复「回复显示两次」：请求进行中禁止重复触发 =====
+        // 原因：textarea 的 @keyup.enter 和按钮 @click 是两条独立入口，原来只有按钮侧用
+        //       isProcessing ? handleCancel() : handleSend() 做了保护，回车侧没有；连按回车会
+        //       并发发起两个 /api/query，两条 SSE 流同时往 chatMessages 追加，答案就出现两遍。
+        // 取舍：幂等判断放函数入口，任何入口进来都只保留一条流，不用在每个触发点各写一遍。
+        if (isProcessing.value) return;
         if (!userInput.value.trim()) return;
         
         // 立即强制滚动到页面顶部，防止页面下移
@@ -697,8 +715,9 @@ export default {
           //    }
           // }
           
-          // 会话请求结束后刷新历史会话区域
-          fetchUserSessions();
+          // 会话请求结束后只刷新历史会话区域
+          // [FIX-2] 传 false：不自动 selectSession 清空重建，避免流式答案被整段重放一遍
+          fetchUserSessions(false);
         }
         
         // 清空输入框
