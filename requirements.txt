@@ -8,6 +8,9 @@ python-dotenv
 requests
 numpy
 
+# ---- 02_mysql：MySQL 客户端访问 ----
+pymysql
+
 # ---- 04_llm_basics：大模型 API 与工具调用 ----
 openai
 # 只用到 volcenginesdkarkruntime.Ark；元包 volcengine-python-sdk 会连带拉上百个无关云 SDK，clone 后安装极慢
