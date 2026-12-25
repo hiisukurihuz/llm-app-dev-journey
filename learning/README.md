@@ -17,7 +17,7 @@
 |---|---|---|---|
 | 01 | [Python 核心](01_python_core/) | ✅ | 语法 → 函数 → OOP → 异常 → 生成器 → 文件 IO → 分层小项目（精简重敲版，9 个脚本实测跑通） |
 | 02 | [MySQL](02_mysql/) | ✅ | DDL/DML、单表/聚合/多表 JOIN、索引与 EXPLAIN、事务隔离与 pymysql 参数化访问 |
-| 03 | [网络与并发](03_network_concurrency/) | 🏗 | Socket 编程、多进程/多线程、并发服务器、HTTP 服务 |
+| 03 | [网络与并发](03_network_concurrency/) | ✅ | UDP/TCP Socket、文件传输/词典、进程/线程/asyncio、并发服务器与手写 HTTP/1.1 |
 | 04 | [大模型基础](04_llm_basics/) | 🏗 | API 调用、结构化输出、Function Calling |
 | 05 | [RAG](05_rag/) | 🏗 | 解析分块 → 向量库 → 检索 → 重排 → 评测 |
 | 06 | [提示工程](06_prompt_engineering/) | 🏗 | 提示词优化、CoT、自洽性、注入攻击与防御 |
