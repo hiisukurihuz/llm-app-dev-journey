@@ -18,7 +18,8 @@
 - [x] 索引原理、最左前缀原则、覆盖索引、`EXPLAIN` 读法与 4 类索引失效场景对照
 - [x] 事务 ACID、`undo log` / `redo log`、两会话并发与 `REPEATABLE READ` 下 MVCC 快照读对照
 - [x] `pymysql`：环境变量加载、`@contextmanager` 管理连接与事务提交/回滚、`%s` 参数化防注入
-- [ ] 视图、存储过程与窗口函数（`ROW_NUMBER` / `RANK` 等，待后续结合业务统计补充）
+- [x] 视图与窗口函数（`ROW_NUMBER` / `RANK` / `DENSE_RANK` / `LAG` 与每组 Top-N）
+- [ ] 存储过程与触发器（按需扩展）
 
 ## 目录
 
@@ -30,6 +31,7 @@
 | `02_advanced_sql/` | `01_aggregation_subquery.sql` | 聚合、`GROUP BY`/`HAVING`、SQL 执行顺序、子查询、`sanguo` 分组练习 |
 | `02_advanced_sql/` | `02_joins.sql` | 显式 `JOIN`、`LEFT JOIN` 的 `ON` vs `WHERE` 坑、自连接、多表聚合 |
 | `02_advanced_sql/` | `03_index_explain.sql` | 索引创建、最左前缀、覆盖索引、`EXPLAIN` 读法与索引失效 4 组对照 |
+| `02_advanced_sql/` | `04_window_and_view.sql` | 窗口函数（`ROW_NUMBER`/`RANK`/`DENSE_RANK`/`LAG`/Top-N）与视图脱敏封装 |
 | `03_transaction/` | `01_setup_account.sql` | 初始化 InnoDB 演示库 `tx_demo` 与 `account` 转账表 |
 | `03_transaction/` | `02_session1_commit_rollback.sql` | 会话 1：正常提交（`COMMIT`）与异常撤销（`ROLLBACK`） |
 | `03_transaction/` | `03_session2_isolation.sql` | 会话 2：按时间线对照观测 `REPEATABLE READ` 快照读与隔离性 |
@@ -60,6 +62,7 @@ python learning\02_mysql\04_python_mysql\crud_demo.py
 4. 事务的四个特性分别对应什么底层机制（`undo log`、`redo log`、锁、MVCC + `ReadView`）。
 5. `DELETE` / `TRUNCATE` / `DROP` 的差异、执行速度与能否回滚。
 6. 为什么必须用参数化查询（`%s` 占位）而不是字符串拼接；为什么用 `DictCursor` 与上下文管理器。
+7. `GROUP BY` 与窗口函数的核心区别，以及 `ROW_NUMBER` / `RANK` / `DENSE_RANK` 的差异与每组 Top-N 写法。
 
 ## 我的改造 / 踩坑
 

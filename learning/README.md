@@ -22,7 +22,7 @@
 | 05 | [RAG](05_rag/) | ✅ | PDF 重叠分块、ChromaDB CRUD、CrossEncoder 重排、引用校验与单元测试 |
 | 06 | [提示工程](06_prompt_engineering/) | ✅ | 结构化 NLU、多轮 DST 对话系统、CoT 质检、自洽性投票与提示注入攻防 |
 | 07 | [LangChain](07_langchain/) | ✅ | Model I/O、Pydantic 解析器、BM25+FAISS 混合检索、Memory 与 LCEL RAG |
-| 08 | [多模态](08_multimodal/) | 🚧 | 图像内容审核、视频动作流式分析与原生 PDF 文档解析（ASR/文生图待补） |
+| 08 | [多模态](08_multimodal/) | 🚧 | 图像审核、视频分析、原生 PDF 解析与图文联合向量检索（ASR/文生图待补） |
 | 09 | [智能体](09_agent/) | 🚧 | 工具强校验、AST 安全计算器、Tool-Calling、ReAct 与 Plan-and-Execute（评测待补） |
 | 10 | [LangGraph](10_langgraph/) | ✅ | 状态图、Reducer/Checkpoint、人工审批中断、Send 并行、子图与多专家客服 |
 | 11 | [微调](11_finetune/) | ⏳ | LoRA / SFT 与前后对比 |
