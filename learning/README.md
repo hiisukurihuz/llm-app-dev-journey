@@ -24,9 +24,9 @@
 | 07 | [LangChain](07_langchain/) | ✅ | Model I/O、Pydantic 解析器、BM25+FAISS 混合检索、Memory 与 LCEL RAG |
 | 08 | [多模态](08_multimodal/) | 🚧 | 图像内容审核、视频动作流式分析与原生 PDF 文档解析（ASR/文生图待补） |
 | 09 | [智能体](09_agent/) | 🚧 | 工具强校验、AST 安全计算器、Tool-Calling、ReAct 与 Plan-and-Execute（评测待补） |
-| 10 | [LangGraph](10_langgraph/) | ⏳ | 图与状态、条件边、人工介入、多智能体 |
+| 10 | [LangGraph](10_langgraph/) | ✅ | 状态图、Reducer/Checkpoint、人工审批中断、Send 并行、子图与多专家客服 |
 | 11 | [微调](11_finetune/) | ⏳ | LoRA / SFT 与前后对比 |
-| 12 | [服务化](12_fastapi_service/) | 🚧 | FastAPI 把 RAG / Agent 包成 HTTP 服务；已跑通电商商品管理综合案例（MySQL + 原生前端 CRUD） |
+| 12 | [服务化](12_fastapi_service/) | 🚧 | FastAPI 校验、中间件追踪、SSE/WebSocket、ORM 与电商商品管理综合案例 |
 
 > 进度按「模块」记，不按目录数记：不少子目录还是骨架（只有规划、无脚本），这是学习过程的真实状态，不是交付清单。
 

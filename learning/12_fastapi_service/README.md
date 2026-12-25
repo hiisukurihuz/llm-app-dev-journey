@@ -1,68 +1,67 @@
 # 12 · 服务化（FastAPI）
 
 > 状态：🚧 进行中 ｜ 前置：05_rag、09_agent
-> 已落地：`01_basic`（手写订单 CRUD）、`05_Comprehensive_demo`（电商商品管理，MySQL + 原生前端 CRUD，已实跑）；`02`/`03`/`04` 仍为规划骨架。
+> 已落地：`01_basic`（路由校验/中间件追踪/CORS/后台任务/SSE & WebSocket/SQLAlchemy ORM CRUD）与 `05_Comprehensive_demo`（电商商品管理全栈 CRUD）；`02`/`03`/`04` 仍为规划骨架。
 
 ## 这个模块解决什么问题
 
-把 `05_rag` 和 `09_agent` 从"命令行脚本"变成"能给别人调用的服务"：
-HTTP 接口、参数校验、流式输出、异常处理、日志、容器化。
-**这是把"做过 demo"变成"能交付"的最后一步，也是简历上最容易被问到工程细节的地方。**
+把 `05_rag` 和 `09_agent` 从"命令行脚本"变成"可交付的 HTTP 服务"：路由契约与 Pydantic 校验、洋葱中间件与请求追踪、SSE 流式输出与 WebSocket 通信、异步并发隔离、SQLAlchemy ORM 持久化，以及容器化部署准备。
 
 ## 知识点
 
-- [x] FastAPI 基本用法：路由、路径/查询/请求体参数、响应模型
-- [x] Pydantic 做参数校验与文档自动生成
-- [x] 依赖注入（`Depends` + `yield` 请求级资源）
-- [x] `response_model` 与 `response_class` 的分工（数据契约 vs 响应载体）
-- [ ] SSE 流式输出：为什么 LLM 应用必须流式
-- [ ] 异常处理与统一错误结构
-- [ ] 日志与请求追踪
-- [ ] 把 RAG 封装成 `/chat`，把 Agent 封装成 `/agent`
-- [ ] Dockerfile 与 `docker-compose`（应用 + Chroma + MySQL）
-- [ ] 简单压测：QPS、P95 延迟
+- [x] FastAPI 基础：路由、路径/查询/请求体参数、依赖注入（`Depends` + `yield`）
+- [x] `response_model` 与 `response_class` 分工（数据契约 vs 响应载体）
+- [x] 洋葱中间件（`X-Request-ID` / `X-Process-Time`）、CORS 跨域与 `expose_headers`
+- [x] 全局异常处理、统一错误结构与 `BackgroundTasks` 后台任务
+- [x] 异步并发防阻塞要点（`async def` 严禁阻塞事件循环 vs `def` 自动进线程池）
+- [x] 流式输出对照：SSE（`StreamingResponse` + `text/event-stream`）vs `WebSocket`
+- [x] SQLAlchemy ORM CRUD：`lifespan` 生命周期、Pydantic v2 `ConfigDict`、环境变量切换数据库
+- [ ] 把 RAG 封装成 `/chat` 服务（`02_rag_service/`）
+- [ ] 把 Agent 封装成 `/agent` 服务（`03_agent_service/`）
+- [ ] Dockerfile、docker-compose 与压测（QPS / P95 延迟，`04_deploy/`）
 
 ## 目录
 
 | 子目录 | 内容 | 状态 |
 |---|---|---|
-| `01_basic/` | 路由、参数校验、依赖注入（手写订单 CRUD + 17 条踩坑注释） | ✅ |
+| `01_basic/` | `basic.py`（订单 CRUD 基础） | ✅ |
+| `01_basic/` | `02_middleware_cors_bg.py`（中间件洋葱模型、CORS、统一异常、后台任务） | ✅ |
+| `01_basic/` | `03_websocket_sse_stream.py`（SSE 单向流式 vs WebSocket 全双工通信） | ✅ |
+| `01_basic/` | `04_sqlalchemy_orm_crud.py`（`lifespan` + SQLAlchemy ORM 用户 CRUD） | ✅ |
 | `05_Comprehensive_demo/` | 电商商品管理：SQLAlchemy + MySQL + Pydantic + 原生前端 CRUD | ✅ 已实跑 |
-| `02_rag_service/` | 把 05 的 RAG 包成 `/chat`（含 SSE 流式） | 规划 |
-| `03_agent_service/` | 把 09 的 Agent 包成 `/agent` | 规划 |
+| `02_rag_service/` | RAG HTTP 服务封装 | 规划 |
+| `03_agent_service/` | Agent HTTP 服务封装 | 规划 |
 | `04_deploy/` | Dockerfile、docker-compose、启动脚本 | 规划 |
 
 ## 怎么跑
 
-`05_Comprehensive_demo` 需要本地 MySQL（库 `ecommerce_db`）：
-
 ```powershell
-# 1) 按 sql/ 下两个脚本建库建表、灌入示例数据
-#    01_create_datebase.sql -> 02_insert_data.sql
+# 1) 运行 01_basic 进阶服务（以中间件 / SSE / ORM 为例）
+cd D:\PythonProject\llm-app-dev-journey\learning\12_fastapi_service\01_basic
+uvicorn 02_middleware_cors_bg:app --reload
+uvicorn 03_websocket_sse_stream:app --reload
+uvicorn 04_sqlalchemy_orm_crud:app --reload   # 默认内存 SQLite 零配置即跑；在 .env 填 DATABASE_URL 可切 MySQL
 
-# 2) 进到案例目录再启动（首页与静态资源都按 __file__ 锚定，不依赖启动目录）
-cd learning\12_fastapi_service\05_Comprehensive_demo
+# 2) 运行综合案例（需要本地 MySQL 导入 sql/01_create_datebase.sql 与 02_insert_data.sql）
+cd D:\PythonProject\llm-app-dev-journey\learning\12_fastapi_service\05_Comprehensive_demo
 python main.py
 # 打开 http://127.0.0.1:8000/        管理页面
 # 打开 http://127.0.0.1:8000/docs    接口文档
 ```
 
-> 依赖：`fastapi`、`uvicorn[standard]`、`sqlalchemy`、`pymysql`、`pydantic`。
-> 数字开头的目录名不是合法 Python 包名，所以用「cd 进目录 + `python main.py`」启动，不要写成 `learning.12_...:app` 的模块路径。
+> 数字开头的目录名不是合法 Python 包名，因此需进入具体子目录后再启动 `uvicorn` 或 `python main.py`。
 
 ## 验收标准（能脱稿讲清）
 
-1. 一次请求进来，从路由到模型到返回，中间经过哪些层。
-2. 流式输出怎么实现？SSE 和 WebSocket 怎么选。
-3. 并发上来后哪里会先崩？你怎么测的。
-4. 接口出错了，客户端收到什么？日志里留下什么。
-5. Docker 里怎么管理密钥和模型文件（不能打进镜像）。
-6. 你的服务 QPS 多少、P95 延迟多少、单次成本多少。（**待测**）
+1. FastAPI 中间件注册顺序与洋葱执行顺序的关系；如何用 `X-Request-ID` 贯穿全链路日志？
+2. `async def` 路由里不小心写了 `time.sleep()` 或同步 `requests.get()` 会发生什么？与普通 `def` 路由的线程模型差异？
+3. LLM 对话接口为什么优先选 SSE（`text/event-stream`）而不是 WebSocket？反向代理层需要注意什么缓冲坑？
+4. 为什么 ORM 更新入参 Schema 不能暴露主键 `id`，邮箱冲突应返回 `409` 而非 `404`？
+5. Docker 部署时如何隔离 `.env` 密钥与大体积本地模型权重（不打进镜像）？
 
 ## 我的改造 / 踩坑
 
-- **静态资源按 `__file__` 锚定，且只挂 `static/` 子目录**：不依赖 uvicorn 启动目录；首页读取复用同一个 `path`，两处口径一致。挂载范围收窄后，`main.py` / `sql/` 不会被 `/static` 直接下载，暴露面最小。
-- **「按 ID 查询」和「查看详情」复用同一条 `GET /api/products/{id}`**：不新增接口，前端三条入口共用一个 `openViewModal(id)`，后端面与维护成本都不增加；查无此 ID 时直接透传后端的 404 `detail`。
-- **列表模型与详情模型分层**：`response_model=ProductOut` 天然过滤掉 `supplier_id`；详情要展示更多字段时用独立的 `ProductDetailOut` 继承，而不是给列表模型加列（会连列表响应一起变）。
-- **查看窗体回显用 `textContent`**：商品名是用户输入，不做 HTML 解析，避免把内容带进 DOM 执行。
-- **ORM 对象直接喂给 `response_model`** 靠 `from_attributes=True`（Pydantic v2 用 `model_config = ConfigDict(from_attributes=True)`）；响应校验失败是 500（出参），不是 422（入参）。
+- **洋葱中间件注册顺序**：Starlette 中后注册的中间件包裹在最外层，因此将 `add_request_id` 放在最底部注册以保证内层耗时日志与全局异常处理器都能取到 `request.state.request_id`。
+- **异步防卡死与协程回收**：`02_middleware_cors_bg.py` 对照 `async def` 与同步线程池；`03_websocket_sse_stream.py` 在断开连接的 `finally` 中显式 `cancel()` 后台推送协程，避免长连接断开后产生僵尸任务。
+- **ORM 现代化与零外部依赖兜底**：`04_sqlalchemy_orm_crud.py` 采用 `lifespan` 替代已弃用的 `on_event("startup")`，默认以内存 SQLite + `StaticPool` 保障无 MySQL 环境可直接测试验证，同时保留 `DATABASE_URL` 环境变量切换真实库。
+- **综合案例工程化细节**：`05_Comprehensive_demo` 静态资源按 `__file__` 锚定且只挂载 `static/` 子目录最小化暴露面；列表模型与详情模型分层隔离敏感字段；前端用 `textContent` 防 XSS。
