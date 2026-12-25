@@ -21,7 +21,7 @@
 | 04 | [大模型基础](04_llm_basics/) | ✅ | Attention 直觉、DeepSeek API、JSON Mode、多轮上下文裁剪与安全 Function Calling |
 | 05 | [RAG](05_rag/) | ✅ | PDF 重叠分块、ChromaDB CRUD、CrossEncoder 重排、引用校验与单元测试 |
 | 06 | [提示工程](06_prompt_engineering/) | ✅ | 结构化 NLU、多轮 DST 对话系统、CoT 质检、自洽性投票与提示注入攻防 |
-| 07 | [LangChain](07_langchain/) | 🚧 | 模型 I/O、解析器、检索器、Memory、LCEL |
+| 07 | [LangChain](07_langchain/) | ✅ | Model I/O、Pydantic 解析器、BM25+FAISS 混合检索、Memory 与 LCEL RAG |
 | 08 | [多模态](08_multimodal/) | ⏳ | 图像问答、语音、文生图 |
 | 09 | [智能体](09_agent/) | ⏳ | ReAct、Plan-and-Execute、工具、记忆、评估 |
 | 10 | [LangGraph](10_langgraph/) | ⏳ | 图与状态、条件边、人工介入、多智能体 |
