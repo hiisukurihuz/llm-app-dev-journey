@@ -80,10 +80,10 @@ python learning\03_network_concurrency\05_http_server\http_server.py
 
 ## 我的改造 / 踩坑
 
-- **合并去重与删减反模式**：合并 `Process_thread_demo` 与 `4.Internet` 中的重复实现；舍弃含个人桌面截屏的大图 `screen.png`（改为程序生成 436B `demo.png`）与每收到一个 UDP 包就 fork 子进程的 `udp_multi_process_server.py`（开销远大于收益）。
-- **修复原代码真实 bug**：
-  - `tcp_client.py` 原端口号 `8887` 与服务端 `8888` 不一致导致连不上；修正注释笔误"四次握手"为"四次挥手"。
-  - `chat_robot_server.py` 原版把 `sock.close()` 放进 `while True` 导致首条消息后即崩、`flag = False` 放循环外导致兜底失效、未判断 `if not data` 断连空转。
-  - `tcp_concurrent_db_server.py` 原版把监听 `ADDR` 当客户端地址入库、`connect()` 失败触发 `UnboundLocalError`、且漏了 `conn.close()`。
-  - `http_server.py` 原版对 PNG 图片返回 `image/jpeg`，且硬编码相对路径导致从仓库根启动报 `FileNotFoundError`。
-- **工程健壮性与 Windows 适配**：所有服务端统一 `SO_REUSEADDR` + `settimeout(1.0)` 轮询（确保阻塞 `accept()` 时 `Ctrl+C` 可立即退出）、`if __name__ == "__main__":` 守卫（兼容 Windows `spawn`）、禁止 `from socket import *` 与硬编码数据库密码。
+- **并发模型取舍**：TCP 并发服务端提供 `Semaphore` 限流的多进程与 `ThreadPoolExecutor` 固定线程池两种实现；UDP 无连接短报文不适合为每个数据包 fork 进程，维持单进程事件循环或池化工作线程更合理。
+- **网络编程关键边界缺陷**：
+  - `chat_robot_server.py` 必须检查 `if not data: break` 防止对端关闭后陷入死循环，且每轮对话前重置规则命中标志，监听 `socket` 不得在会话内提前关闭。
+  - `tcp_multiprocess_server.py` 中父进程 `start()` 子进程后必须立即 `conn.close()` 释放自身持有的句柄引用，否则客户端收不到 FIN。
+  - `tcp_concurrent_db_server.py` 需使用 `accept()` 返回的 `client_addr` 入库，且连接获取放在 `@contextmanager` 内确保异常回滚与 `close()`，避免 `UnboundLocalError` 与连接泄漏。
+  - `http_server.py` 返回 PNG 时需匹配 `Content-Type: image/png`，静态资源目录用 `Path(__file__).resolve().parent` 锚定避免受启动路径影响。
+- **Windows 兼容与健壮性**：服务端统一开启 `SO_REUSEADDR` 并对 `accept()` / `recvfrom()` 设置 `settimeout(1.0)` 轮询，保证阻塞状态下 `Ctrl+C` 可立即响应；多进程入口收进 `if __name__ == "__main__":` 守卫以兼容 `spawn` 模式。

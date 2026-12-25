@@ -58,7 +58,7 @@ python learning\04_llm_basics\02_function_calling\03_text_to_sql_tool.py
 
 ## 我的改造 / 踩坑
 
-- **彻底清理明文密钥与无效模型名**：移除原 `demo06`/`demo07` 中硬编码的高德/心知第三方密钥及 `global_var.py` 依赖，统一通过 `common.llm.deepseek_client()` 与 `.env` 管理；将 `demo01~demo03` 误写的 `deepseek-flash` 修正为 `deepseek-chat`。
-- **补全空文件并统一调度架构**：整合空文件 `demo05` 与 `demo06`/`demo07` 为 `02_multi_tool_travel.py`，使用 `TOOL_REGISTRY` 映射调度、`days` 限幅 `1~3`、HTTP 超时与 `--mock` 离线工具模式。
-- **修复多轮对话序列化隐患**：`03_multi_turn_chat.py` 不再直接向 `messages` 追加 SDK Pydantic 对象，统一转成纯 `dict` 并增加 `trim_history` 窗口裁剪。
-- **强化 Text-to-SQL 安全性**：在 `03_text_to_sql_tool.py` 将非标准 `STR` 列类型修正为 `TEXT`，并在 `ask_database` 增加只读 SQL 白名单正则校验与 SQLite `set_authorizer` 引擎级拦截，同时保留出错回传模型自我修正机制。
+- **密钥隔离与客户端统一**：所有密钥全部收口到仓库根 `.env`，统一经由 `common.llm.deepseek_client()` 与环境变量读取（地图/天气第三方密钥可选，未配置时可用 `--mock` 模式离线体验多工具调度）。
+- **多工具调度解耦**：`02_multi_tool_travel.py` 采用 `TOOL_REGISTRY` 映射分发替代硬编码分支，对 `days` 做类型容错与 `1~3` 限幅，工具执行异常也会转为观测文本回传模型而非直接崩溃中断。
+- **多轮历史规范化**：`03_multi_turn_chat.py` 将助手回复统一转为纯字典 `{"role": "assistant", "content": ...}` 便于序列化存储，并配合 `trim_history` 做滑动窗口裁剪控制上下文长度。
+- **Text-to-SQL 只读安全防线**：`03_text_to_sql_tool.py` 在应用层做单条 `SELECT/WITH` 白名单与关键字拦截，并在数据库引擎层挂载 SQLite `set_authorizer` 拒绝一切写操作；校验或语法出错时将错误信息喂回模型尝试自我修正。

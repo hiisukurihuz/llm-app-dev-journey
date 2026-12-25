@@ -19,7 +19,7 @@
 | 02 | [MySQL](02_mysql/) | ✅ | DDL/DML、单表/聚合/多表 JOIN、索引与 EXPLAIN、事务隔离与 pymysql 参数化访问 |
 | 03 | [网络与并发](03_network_concurrency/) | ✅ | UDP/TCP Socket、文件传输/词典、进程/线程/asyncio、并发服务器与手写 HTTP/1.1 |
 | 04 | [大模型基础](04_llm_basics/) | ✅ | Attention 直觉、DeepSeek API、JSON Mode、多轮上下文裁剪与安全 Function Calling |
-| 05 | [RAG](05_rag/) | 🏗 | 解析分块 → 向量库 → 检索 → 重排 → 评测 |
+| 05 | [RAG](05_rag/) | ✅ | PDF 重叠分块、ChromaDB CRUD、CrossEncoder 重排、引用校验与单元测试 |
 | 06 | [提示工程](06_prompt_engineering/) | 🏗 | 提示词优化、CoT、自洽性、注入攻击与防御 |
 | 07 | [LangChain](07_langchain/) | 🚧 | 模型 I/O、解析器、检索器、Memory、LCEL |
 | 08 | [多模态](08_multimodal/) | ⏳ | 图像问答、语音、文生图 |

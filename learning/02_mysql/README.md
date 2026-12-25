@@ -34,7 +34,7 @@
 | `03_transaction/` | `02_session1_commit_rollback.sql` | 会话 1：正常提交（`COMMIT`）与异常撤销（`ROLLBACK`） |
 | `03_transaction/` | `03_session2_isolation.sql` | 会话 2：按时间线对照观测 `REPEATABLE READ` 快照读与隔离性 |
 | `04_python_mysql/` | `crud_demo.py` | `pymysql` 上下文管理 + `%s` 参数化查询 + 环境变量密钥管理 |
-| `data/` | `tedu.sql` | 教学示例库建库与测试数据脚本 |
+| `data/` | `tedu.sql` | 示例库建库与测试数据脚本 |
 
 ## 怎么跑
 
@@ -63,9 +63,9 @@ python learning\02_mysql\04_python_mysql\crud_demo.py
 
 ## 我的改造 / 踩坑
 
-- **去掉教学口吻与明文密钥**：删除课堂练习题号与"请写出…"等提问句式，将 `P01_MySQL_PY.py` 的硬编码密码与字符串拼接 SQL 重构为 `.env` 环境变量读取 + `fail-fast` 校验 + `%s` 参数化 + `@contextmanager` 统一事务提交/回滚。
-- **修复原练习中的真实缺陷**：
-  - `books_db` 中价格由 `FLOAT` 改为 `DECIMAL(8,2)`；修正"第 3~5 名"漏写 `DESC` 且条数不对（`LIMIT 2, 2` → `LIMIT 2, 3`）及"包含机械工业"前缀匹配错误（`LIKE '机械工业%'` → `LIKE '%机械工业%'`）。
-  - `sanguo` 第 8 题补全漏掉的 `country = '蜀'` 条件；多表分组练习修正了 MySQL 8.0 默认 `ONLY_FULL_GROUP_BY` 下会报错的 `GROUP BY` 写法。
-- **补全工程关键盲区**：原笔记缺少事务测试建表脚本与索引实操，本次补齐 `01_setup_account.sql`（显式 `ENGINE=InnoDB`）及 `03_index_explain.sql`（`EXPLAIN` 与 4 类索引失效对照），并将全部脚本统一升级为 `utf8mb4`。
-- **事务演示自洽**：将原分散在两文件夹的事务脚本整合为 `01_setup` + `session1` + `session2` 并标明 `[T1]`~`[T4]` 并发时序。
+- **配置外置与防注入**：`crud_demo.py` 通过 `.env` 环境变量读取数据库配置并在缺失密码时 `fail-fast` 报错；所有查询与写入统一采用 `%s` 参数化占位，配合 `@contextmanager` 自动完成 `commit` / `rollback` 与连接释放。
+- **常见 SQL 精度与语法坑**：
+  - `books_db` 金额字段使用 `DECIMAL(8,2)` 而非 `FLOAT` 避免二进制浮点精度丢失；分页排序（如第 3~5 名）需显式写 `ORDER BY price DESC LIMIT 2, 3`，模糊包含匹配注意前导 `%` 对索引的影响。
+  - MySQL 8.0 默认开启 `ONLY_FULL_GROUP_BY` 时，一对多查询不可对非聚合且未分组的列随意 `SELECT`；分组前过滤用 `WHERE`，分组聚合过滤用 `HAVING`。
+- **补全工程实践盲区**：补齐显式 `ENGINE=InnoDB` 的 `account` 事务演示表及 `03_index_explain.sql`（`EXPLAIN` 关键列读法与 4 类索引失效对照），所有建库脚本统一采用 `utf8mb4` 字符集。
+- **并发事务观测**：将事务提交、回滚与 `REPEATABLE READ` 下 MVCC 快照读对照按 `[T1]`~`[T4]` 并发时序组织在两会话脚本中。
